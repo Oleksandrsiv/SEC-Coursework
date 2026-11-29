@@ -1,0 +1,30 @@
+@model IEnumerable<KPI_course_work.Models.Test>
+@{ ViewData["Title"] = "Тести"; }
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Управління тестами</h2>
+    <a asp-action="Create" class="btn btn-primary">Створити новий тест</a>
+</div>
+
+<table class="table table-hover table-bordered shadow-sm">
+    <thead class="table-dark">
+        <tr>
+            <th>Назва тесту</th>
+            <th>Кількість питань</th>
+            <th>Показувати відповіді</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (!Model.Any())
+        {
+            <tr><td colspan="3" class="text-center py-4 text-muted">Тестів ще немає. Створіть свій перший тест!</td></tr>
+        }
+        @foreach (var item in Model) {
+            <tr>
+                <td class="fw-bold">@item.Title</td>
+                <td>@(item.Questions?.Count ?? 0)</td>
+                <td>@(item.ShowAnswersAtEnd ? "Так" : "Ні")</td>
+            </tr>
+        }
+    </tbody>
+</table>

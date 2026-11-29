@@ -14,6 +14,8 @@
     <PackageReference Include="FsCheck.Xunit" Version="3.6.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageReference Include="Moq" Version="4.21.0" />
+    <PackageReference Include="Selenium.WebDriver" Version="4.52.0" />
+    <PackageReference Include="Selenium.WebDriver.ChromeDriver" Version="157.0.8103.7800" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
