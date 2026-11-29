@@ -6,25 +6,42 @@
     <a asp-action="Create" class="btn btn-primary">Створити новий тест</a>
 </div>
 
+<div id="share-status-alert" class="alert alert-success d-none" role="alert"></div>
+
 <table class="table table-hover table-bordered shadow-sm">
     <thead class="table-dark">
         <tr>
             <th>Назва тесту</th>
             <th>Кількість питань</th>
             <th>Показувати відповіді</th>
+            <th>Дії</th>
         </tr>
     </thead>
     <tbody>
         @if (!Model.Any())
         {
-            <tr><td colspan="3" class="text-center py-4 text-muted">Тестів ще немає. Створіть свій перший тест!</td></tr>
+            <tr><td colspan="4" class="text-center py-4 text-muted">Тестів ще немає. Створіть свій перший тест!</td></tr>
         }
-        @foreach (var item in Model) {
+        @foreach (var item in Model)
+        {
+            var shareUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/Quiz/Take/{item.Id}";
             <tr>
                 <td class="fw-bold">@item.Title</td>
                 <td>@(item.Questions?.Count ?? 0)</td>
                 <td>@(item.ShowAnswersAtEnd ? "Так" : "Ні")</td>
+                <td>
+                    <button type="button"
+                            class="btn btn-outline-primary btn-sm share-test-btn"
+                            data-test-title="@item.Title"
+                            data-share-url="@shareUrl">
+                        Поділитися
+                    </button>
+                </td>
             </tr>
         }
     </tbody>
 </table>
+
+@section Scripts {
+    <script src="~/js/test-share.js" asp-append-version="true"></script>
+}
