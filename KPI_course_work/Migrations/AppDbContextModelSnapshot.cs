@@ -40,6 +40,29 @@ namespace KPI_course_work.Migrations
                     b.ToTable("AnswerOptions");
                 });
 
+            modelBuilder.Entity("KPI_course_work.Models.Author", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Username")
+                        .IsUnique();
+
+                    b.ToTable("Authors");
+                });
+
             modelBuilder.Entity("KPI_course_work.Models.Question", b =>
                 {
                     b.Property<int>("Id")
@@ -72,6 +95,9 @@ namespace KPI_course_work.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("AuthorId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("ShowAnswersAtEnd")
                         .HasColumnType("INTEGER");
 
@@ -85,7 +111,45 @@ namespace KPI_course_work.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AuthorId");
+
                     b.ToTable("Tests");
+                });
+
+            modelBuilder.Entity("KPI_course_work.Models.TestAttempt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CompletedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsPassed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("MaxScore")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Percentage")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Score")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("StudentName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TestId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TestId");
+
+                    b.ToTable("TestAttempts");
                 });
 
             modelBuilder.Entity("KPI_course_work.Models.AnswerOption", b =>
@@ -110,6 +174,33 @@ namespace KPI_course_work.Migrations
                     b.Navigation("Test");
                 });
 
+            modelBuilder.Entity("KPI_course_work.Models.Test", b =>
+                {
+                    b.HasOne("KPI_course_work.Models.Author", "Author")
+                        .WithMany("Tests")
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+                });
+
+            modelBuilder.Entity("KPI_course_work.Models.TestAttempt", b =>
+                {
+                    b.HasOne("KPI_course_work.Models.Test", "Test")
+                        .WithMany("Attempts")
+                        .HasForeignKey("TestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Test");
+                });
+
+            modelBuilder.Entity("KPI_course_work.Models.Author", b =>
+                {
+                    b.Navigation("Tests");
+                });
+
             modelBuilder.Entity("KPI_course_work.Models.Question", b =>
                 {
                     b.Navigation("AnswerOptions");
@@ -117,6 +208,8 @@ namespace KPI_course_work.Migrations
 
             modelBuilder.Entity("KPI_course_work.Models.Test", b =>
                 {
+                    b.Navigation("Attempts");
+
                     b.Navigation("Questions");
                 });
 #pragma warning restore 612, 618

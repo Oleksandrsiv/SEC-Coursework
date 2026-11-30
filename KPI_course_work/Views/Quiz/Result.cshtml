@@ -1,0 +1,132 @@
+@model KPI_course_work.ViewModels.TestResultViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = $"Результат: {Model.TestTitle}";
+    var isPassed = Model.Result.IsPassed;
+    var statusBadgeClass = isPassed ? "bg-success" : "bg-danger";
+    var statusText = isPassed ? "Складено" : "Не складено";
+    var progressBarClass = isPassed ? "bg-success" : "bg-danger";
+    var widthCss = Model.Result.Percentage.ToString(CultureInfo.InvariantCulture);
+}
+
+<div class="card shadow-sm mb-4 border-0">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div>
+                <h2 class="mb-1">@Model.TestTitle</h2>
+                <p class="text-muted mb-0">Учасник: <strong id="result-student-name">@Model.StudentName</strong></p>
+                <p class="text-muted mb-0">Результати проходження тесту</p>
+            </div>
+            <span id="result-status" class="badge @statusBadgeClass fs-5 px-3 py-2">
+                @statusText
+            </span>
+        </div>
+
+        <div class="row g-3 my-3">
+            <div class="col-md-6">
+                <div class="p-3 bg-light rounded border">
+                    <div class="text-muted small">Набрано балів</div>
+                    <div id="result-score" class="fs-3 fw-bold">
+                        @Model.Result.Score.ToString("0.##", CultureInfo.InvariantCulture) / @Model.Result.MaxScore.ToString("0.##", CultureInfo.InvariantCulture)
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="p-3 bg-light rounded border">
+                    <div class="text-muted small">Відсоток виконання</div>
+                    <div id="result-percentage" class="fs-3 fw-bold">
+                        @Model.Result.Percentage.ToString("0.##", CultureInfo.InvariantCulture)%
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="progress mb-4" style="height: 12px;">
+            <div class="progress-bar @progressBarClass"
+                 role="progressbar"
+                 style="width: @widthCss%"
+                 aria-valuenow="@widthCss"
+                 aria-valuemin="0"
+                 aria-valuemax="100"></div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <a asp-controller="Quiz"
+               asp-action="Take"
+               asp-route-id="@Model.TestId"
+               class="btn btn-primary">
+                Пройти ще раз
+            </a>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <a asp-controller="Tests"
+                   asp-action="Index"
+                   class="btn btn-outline-secondary">
+                    До списку тестів
+                </a>
+            }
+        </div>
+    </div>
+</div>
+
+@if (Model.ShowAnswersAtEnd && Model.QuestionReviews.Any())
+{
+    <div id="answers-review-section" class="mb-5 pb-5">
+        <h4 class="mb-3 border-bottom pb-2">Розбір відповідей</h4>
+
+        @for (int i = 0; i < Model.QuestionReviews.Count; i++)
+        {
+            var q = Model.QuestionReviews[i];
+
+            <div class="card mb-3 shadow-sm review-question-card">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                    <span class="fw-bold">Питання @(i + 1): @q.QuestionText</span>
+                    <div class="d-flex gap-2 align-items-center">
+                        @if (!q.WasAnswered)
+                        {
+                            <span class="badge bg-secondary">Пропущено</span>
+                        }
+                        <span class="badge bg-dark">@q.Points @(q.Points == 1 ? "бал" : "бали(ів)")</span>
+                    </div>
+                </div>
+                <div class="list-group list-group-flush">
+                    @foreach (var opt in q.Options)
+                    {
+                        string itemClass = "";
+                        string? badgeHtml = null;
+
+                        if (opt.IsSelected && opt.IsCorrect)
+                        {
+                            itemClass = "list-group-item-success";
+                            badgeHtml = "<span class=\"badge bg-success\">Ваша відповідь · Правильно</span>";
+                        }
+                        else if (opt.IsSelected && !opt.IsCorrect)
+                        {
+                            itemClass = "list-group-item-danger";
+                            badgeHtml = "<span class=\"badge bg-danger\">Ваша відповідь · Помилка</span>";
+                        }
+                        else if (!opt.IsSelected && opt.IsCorrect)
+                        {
+                            itemClass = "list-group-item-warning";
+                            badgeHtml = "<span class=\"badge bg-warning text-dark\">Правильна відповідь</span>";
+                        }
+
+                        <div class="list-group-item d-flex justify-content-between align-items-center @itemClass">
+                            <span>@opt.Text</span>
+                            @if (badgeHtml != null)
+                            {
+                                @Html.Raw(badgeHtml)
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div id="answers-hidden-notice" class="alert alert-info mb-5">
+        Автор тесту вимкнув відображення правильних відповідей після завершення.
+    </div>
+}

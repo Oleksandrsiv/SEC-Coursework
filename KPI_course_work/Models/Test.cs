@@ -15,6 +15,11 @@ namespace KPI_course_work.Models
         public bool ShowAnswersAtEnd { get; set; } = true;
 
         public Guid UniqueLink { get; set; } = Guid.NewGuid();
+        
+        public int AuthorId { get; set; }
+        public Author? Author { get; set; }
+
+        public List<TestAttempt> Attempts { get; set; } = [];
 
 
         public ICollection<Question> Questions { get; set; } = new List<Question>();

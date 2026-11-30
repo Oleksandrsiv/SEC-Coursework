@@ -1,0 +1,80 @@
+@model KPI_course_work.ViewModels.TestAttemptsViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = $"Результати: {Model.TestTitle}";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">Журнал результатів</h2>
+        <p class="text-muted mb-0">Тест: <strong>@Model.TestTitle</strong></p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">До списку тестів</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="p-3 bg-light rounded border">
+            <div class="text-muted small">Усього спроб</div>
+            <div id="stats-total-attempts" class="fs-3 fw-bold">@Model.TotalAttempts</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="p-3 bg-light rounded border">
+            <div class="text-muted small">Склали тест</div>
+            <div id="stats-passed-count" class="fs-3 fw-bold text-success">@Model.PassedCount</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="p-3 bg-light rounded border">
+            <div class="text-muted small">Середній результат</div>
+            <div id="stats-average-percentage" class="fs-3 fw-bold">
+                @Model.AveragePercentage.ToString("0.#", CultureInfo.InvariantCulture)%
+            </div>
+        </div>
+    </div>
+</div>
+
+<table class="table table-hover table-bordered shadow-sm" id="attempts-table">
+    <thead class="table-dark">
+        <tr>
+            <th>Студент</th>
+            <th>Бали</th>
+            <th>Відсоток</th>
+            <th>Статус</th>
+            <th>Дата завершення</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (!Model.Attempts.Any())
+        {
+            <tr>
+                <td colspan="5" class="text-center py-4 text-muted">
+                    Цей тест ще ніхто не проходив. Поділіться посиланням зі студентами.
+                </td>
+            </tr>
+        }
+        @foreach (var attempt in Model.Attempts)
+        {
+            <tr>
+                <td class="fw-semibold">@attempt.StudentName</td>
+                <td>
+                    @attempt.Score.ToString("0.##", CultureInfo.InvariantCulture) /
+                    @attempt.MaxScore.ToString("0.##", CultureInfo.InvariantCulture)
+                </td>
+                <td>@attempt.Percentage.ToString("0.##", CultureInfo.InvariantCulture)%</td>
+                <td>
+                    @if (attempt.IsPassed)
+                    {
+                        <span class="badge bg-success">Складено</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-danger">Не складено</span>
+                    }
+                </td>
+                <td>@attempt.CompletedAt.ToString("dd.MM.yyyy HH:mm")</td>
+            </tr>
+        }
+    </tbody>
+</table>

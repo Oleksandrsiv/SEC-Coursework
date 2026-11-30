@@ -147,7 +147,6 @@ namespace KPI_course_work.Tests.Services
             return ok.When(hasCandidate);
         }
 
-        // Перевірка генератора - Усі згенеровані сценарії мають проходити бізнес-валідацію та містити лише існуючі ID питань і варіантів.
         [Property(Arbitrary = new[] { typeof(TestDataGen) })]
         public void TestDataGen_AlwaysProducesValidTestsAndMatchingAnswerIds(ScoringScenario scenario)
         {

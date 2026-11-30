@@ -1,0 +1,82 @@
+@model KPI_course_work.ViewModels.TestRunViewModel
+@using KPI_course_work.Models
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+    <div>
+        <h2 class="mb-1">@Model.Title</h2>
+        <span class="text-muted">
+            Питань: <strong>@Model.Questions.Count</strong> · Максимум балів: <strong>@Model.TotalPoints</strong>
+        </span>
+    </div>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <a asp-controller="Tests" asp-action="Index" class="btn btn-outline-secondary">До списку тестів</a>
+    }
+
+</div>
+
+<form asp-controller="Quiz" asp-action="Submit" method="post" id="quiz-form">
+    <input type="hidden" name="testId" value="@Model.TestId" />
+    <div class="card mb-4 shadow-sm border-primary">
+        <div class="card-body">
+            <label for="student-name" class="form-label fw-bold">Ім'я та прізвище (або група)</label>
+            <input type="text"
+                id="student-name"
+                name="studentName"
+                class="form-control"
+                placeholder="Наприклад: Олександр Сіверин, КП-41"
+                maxlength="100"
+                required />
+        </div>
+    </div>
+
+    @for (int i = 0; i < Model.Questions.Count; i++)
+    {
+        var q = Model.Questions[i];
+        var inputType = q.Type == QuestionType.SingleChoice ? "radio" : "checkbox";
+        var typeHint = q.Type == QuestionType.SingleChoice
+            ? "Оберіть одну відповідь"
+            : "Можна обрати кілька відповідей";
+
+        <div class="card mb-4 shadow-sm quiz-question-card" data-question-id="@q.Id">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <span class="fw-bold">Питання @(i + 1) з @Model.Questions.Count</span>
+                <span class="badge bg-primary">@q.Points @(q.Points == 1 ? "бал" : "бали(ів)")</span>
+            </div>
+            <div class="card-body">
+                <h5 class="card-title mb-2">@q.Text</h5>
+                <p class="text-muted small mb-3">@typeHint</p>
+
+                <div class="list-group">
+                    @foreach (var opt in q.Options)
+                    {
+                        var inputId = $"q_{q.Id}_opt_{opt.Id}";
+                        <label class="list-group-item list-group-item-action d-flex align-items-center gap-2" for="@inputId" style="cursor: pointer;">
+                            <input class="form-check-input mt-0 quiz-option-input"
+                                   type="@inputType"
+                                   id="@inputId"
+                                   name="answers[@q.Id]"
+                                   value="@opt.Id" />
+                            <span>@opt.Text</span>
+                        </label>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="mb-5 pb-5 d-flex gap-2">
+        <button type="submit" id="submit-quiz-btn" class="btn btn-success btn-lg px-5">
+            Завершити тест
+        </button>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <a asp-controller="Tests" asp-action="Index" class="btn btn-secondary btn-lg">
+                Скасувати
+            </a>
+        }
+    </div>
+</form>
