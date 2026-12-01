@@ -83,6 +83,11 @@ namespace KPI_course_work.Controllers
                 ? "Анонімний студент"
                 : studentName.Trim();
 
+            if (cleanStudentName.Length > 100)
+            {
+                cleanStudentName = cleanStudentName[..100];
+            }
+
             var userAnswers = answers ?? new Dictionary<int, List<int>>();
             var scoreResult = _scoringService.CalculateScore(test, userAnswers);
 

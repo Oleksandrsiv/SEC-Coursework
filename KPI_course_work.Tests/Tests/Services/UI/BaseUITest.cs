@@ -1,10 +1,10 @@
+using System.Net.Sockets;
 using KPI_course_work.Data;
+using KPI_course_work.Models;
 using Microsoft.EntityFrameworkCore;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Chrome;
 using OpenQA.Selenium.Support.UI;
-using System.Net.Sockets;
-using KPI_course_work.Models;
 
 namespace KPI_course_work.Tests.UI
 {
@@ -47,17 +47,27 @@ namespace KPI_course_work.Tests.UI
             }
         }
 
+        protected WebDriverWait Wait(int seconds = 5) => new(Driver, TimeSpan.FromSeconds(seconds));
+
+        protected static string UniqueName(string prefix) =>
+            $"{prefix}_{Guid.NewGuid().ToString("N")[..6]}";
+
         protected static string GetDbPath() =>
             Path.GetFullPath(Path.Combine(
                 AppContext.BaseDirectory, "..", "..", "..", "..", "KPI_course_work", "quiz.db"));
 
-        protected int SeedTestForCurrentAuthor(Test test)
+        private static AppDbContext CreateDbContext()
         {
             var options = new DbContextOptionsBuilder<AppDbContext>()
                 .UseSqlite($"Data Source={GetDbPath()}")
                 .Options;
 
-            using var db = new AppDbContext(options);
+            return new AppDbContext(options);
+        }
+
+        protected int SeedTestForCurrentAuthor(Test test)
+        {
+            using var db = CreateDbContext();
             var author = db.Authors.First(a => a.Username == CurrentUsername);
 
             test.AuthorId = author.Id;
@@ -67,6 +77,34 @@ namespace KPI_course_work.Tests.UI
             db.SaveChanges();
 
             return test.Id;
+        }
+
+        protected int SeedSimpleSingleChoiceTest(
+            string title,
+            string questionText = "Тестове питання?",
+            string correctOption = "Варіант А",
+            string wrongOption = "Варіант Б",
+            bool showAnswersAtEnd = false)
+        {
+            return SeedTestForCurrentAuthor(new Test
+            {
+                Title = title,
+                ShowAnswersAtEnd = showAnswersAtEnd,
+                Questions =
+                [
+                    new Question
+                    {
+                        Text = questionText,
+                        Type = QuestionType.SingleChoice,
+                        Points = 1,
+                        AnswerOptions =
+                        [
+                            new AnswerOption { Text = correctOption, IsCorrect = true },
+                            new AnswerOption { Text = wrongOption, IsCorrect = false }
+                        ]
+                    }
+                ]
+            });
         }
 
         private static void EnsureServerIsRunning()
@@ -93,50 +131,54 @@ namespace KPI_course_work.Tests.UI
                 || normalized.EndsWith("/Tests", StringComparison.OrdinalIgnoreCase);
         }
 
+        // Скрол до елемента без плавної анімації Bootstrap та клік після потрапляння у viewport
         protected void ScrollToAndClick(IWebElement element)
         {
             var js = (IJavaScriptExecutor)Driver;
             js.ExecuteScript("arguments[0].scrollIntoView({ block: 'center', behavior: 'instant' });", element);
 
-            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(3));
-            wait.Until(_ => Convert.ToBoolean(js.ExecuteScript(
+            Wait(3).Until(_ => Convert.ToBoolean(js.ExecuteScript(
                 "var r = arguments[0].getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight + 1;",
                 element)));
 
             element.Click();
         }
 
-        protected string RegisterAndLoginViaUi(string? username = null, string password = DefaultPassword)
+        protected void SubmitRegisterForm(string username, string password, string? confirmPassword = null)
         {
-            username ??= $"author_{Guid.NewGuid().ToString("N")[..8]}";
-            _createdAuthorUsernames.Add(username);
-
             Driver.Navigate().GoToUrl(RegisterUrl);
-
             Driver.FindElement(By.Id("Username")).SendKeys(username);
             Driver.FindElement(By.Id("Password")).SendKeys(password);
-            Driver.FindElement(By.Id("ConfirmPassword")).SendKeys(password);
+            Driver.FindElement(By.Id("ConfirmPassword")).SendKeys(confirmPassword ?? password);
 
             ScrollToAndClick(Driver.FindElement(By.Id("register-submit-btn")));
+        }
 
-            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(5));
-            wait.Until(d => IsTestsIndexUrl(d.Url));
+        protected string RegisterAndLoginViaUi(string? username = null, string password = DefaultPassword)
+        {
+            username ??= UniqueName("author");
+            _createdAuthorUsernames.Add(username);
+
+            SubmitRegisterForm(username, password);
+            Wait().Until(d => IsTestsIndexUrl(d.Url));
 
             CurrentUsername = username;
             return username;
         }
 
-        protected void LoginViaUi(string username, string password = DefaultPassword)
+        protected void SubmitLoginForm(string username, string password)
         {
             Driver.Navigate().GoToUrl(LoginUrl);
-
             Driver.FindElement(By.Id("Username")).SendKeys(username);
             Driver.FindElement(By.Id("Password")).SendKeys(password);
 
             ScrollToAndClick(Driver.FindElement(By.Id("login-submit-btn")));
+        }
 
-            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(5));
-            wait.Until(d => IsTestsIndexUrl(d.Url));
+        protected void LoginViaUi(string username, string password = DefaultPassword)
+        {
+            SubmitLoginForm(username, password);
+            Wait().Until(d => IsTestsIndexUrl(d.Url));
 
             CurrentUsername = username;
         }
@@ -144,9 +186,7 @@ namespace KPI_course_work.Tests.UI
         protected void LogoutViaUi()
         {
             ScrollToAndClick(Driver.FindElement(By.Id("logout-btn")));
-
-            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(5));
-            wait.Until(d => d.Url.Contains("/Account/Login", StringComparison.OrdinalIgnoreCase));
+            Wait().Until(d => d.Url.Contains("/Account/Login", StringComparison.OrdinalIgnoreCase));
         }
 
         protected void CreateTestViaUi(
@@ -159,8 +199,8 @@ namespace KPI_course_work.Tests.UI
             _createdTestTitles.Add(title);
 
             Driver.Navigate().GoToUrl(CreateUrl);
-
             Driver.FindElement(By.Id("Title")).SendKeys(title);
+
             var showAnswersCheckbox = Driver.FindElement(By.Id("ShowAnswersAtEnd"));
             if (showAnswersCheckbox.Selected != showAnswersAtEnd)
             {
@@ -177,26 +217,17 @@ namespace KPI_course_work.Tests.UI
             var submitBtn = Driver.FindElement(By.CssSelector("button[type='submit']:not(#logout-btn)"));
             ScrollToAndClick(submitBtn);
 
-            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(5));
-            wait.Until(d => IsTestsIndexUrl(d.Url));
+            Wait().Until(d => IsTestsIndexUrl(d.Url));
         }
 
         private void CleanupCreatedData()
         {
             if (_createdAuthorUsernames.Count == 0 && _createdTestTitles.Count == 0) return;
+            if (!File.Exists(GetDbPath())) return;
 
-            var dbPath = Path.GetFullPath(Path.Combine(
-                AppContext.BaseDirectory, "..", "..", "..", "..", "KPI_course_work", "quiz.db"));
+            using var db = CreateDbContext();
 
-            if (!File.Exists(dbPath)) return;
-
-            var options = new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite($"Data Source={dbPath}")
-                .Options;
-
-            using var db = new AppDbContext(options);
-
-            // Каскадно видаляє авторів разом із їхніми тестами, питаннями та спробами студентів
+            // Каскадно видаляє тестових авторів разом із їхніми тестами, питаннями та спробами студентів
             if (_createdAuthorUsernames.Count > 0)
             {
                 var authorsToDelete = db.Authors

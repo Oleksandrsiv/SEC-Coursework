@@ -1,0 +1,98 @@
+@model KPI_course_work.Models.Test
+@using KPI_course_work.Models
+@{ ViewData["Title"] = $"Редагування: {Model.Title}"; }
+
+<h2>Редагування тесту</h2>
+
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post" id="testForm">
+    <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="All" class="text-danger fw-bold mb-3 fs-5"></div>
+
+    <div class="card mb-4 shadow-sm border-0 bg-light">
+        <div class="card-body">
+            <div class="mb-3">
+                <label asp-for="Title" class="form-label fw-bold">Назва тесту</label>
+                <input asp-for="Title" class="form-control form-control-lg" placeholder="Введіть назву..." required />
+            </div>
+            <div class="form-check form-switch">
+                <input asp-for="ShowAnswersAtEnd" class="form-check-input" type="checkbox" />
+                <label asp-for="ShowAnswersAtEnd" class="form-check-label">Показувати результати студенту після завершення</label>
+            </div>
+        </div>
+    </div>
+
+    <h4 class="mb-3 border-bottom pb-2">Список питань</h4>
+    <div id="questions-container">
+        @if (Model != null && Model.Questions != null && Model.Questions.Any())
+        {
+            foreach (var q in Model.Questions)
+            {
+                string qId = Guid.NewGuid().ToString("N").Substring(0, 8);
+                <div class="card border-primary mb-4 shadow-sm question-card" id="q-@qId">
+                    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                        <span class="fw-bold">Питання</span>
+                        <button type="button" class="btn btn-sm btn-danger remove-question-btn">Видалити питання</button>
+                    </div>
+                    <div class="card-body">
+                        <input type="hidden" name="Questions.Index" value="@qId" />
+                        <input type="text" name="Questions[@qId].Text" value="@q.Text" class="form-control mb-3" placeholder="Текст питання" required />
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label text-muted small">Тип питання</label>
+                                <select name="Questions[@qId].Type" class="form-select question-type-select">
+                                    @if (q.Type == QuestionType.SingleChoice)
+                                    {
+                                        <option value="0" selected>Одна правильна відповідь</option>
+                                        <option value="1">Кілька правильних відповідей</option>
+                                    }
+                                    else
+                                    {
+                                        <option value="0">Одна правильна відповідь</option>
+                                        <option value="1" selected>Кілька правильних відповідей</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-muted small">Бали за питання</label>
+                                <input type="number" name="Questions[@qId].Points" value="@q.Points" class="form-control" min="1" required />
+                            </div>
+                        </div>
+
+                        <h6 class="mt-4 fw-bold">Варіанти відповідей:</h6>
+                        <div id="options-@qId">
+                            @if (q.AnswerOptions != null)
+                            {
+                                foreach (var opt in q.AnswerOptions)
+                                {
+                                    string optId = Guid.NewGuid().ToString("N").Substring(0, 8);
+                                    <div class="input-group mb-2 shadow-sm option-row" id="opt-@optId">
+                                        <input type="hidden" name="Questions[@qId].AnswerOptions.Index" value="@optId" />
+                                        <div class="input-group-text bg-white">
+                                            <input class="form-check-input mt-0 border-secondary correct-answer-cb" type="checkbox" name="Questions[@qId].AnswerOptions[@optId].IsCorrect" value="true" @(opt.IsCorrect ? "checked" : "") title="Відмітьте, якщо це правильна відповідь">
+                                            <input type="hidden" name="Questions[@qId].AnswerOptions[@optId].IsCorrect" value="false" />
+                                        </div>
+                                        <input type="text" name="Questions[@qId].AnswerOptions[@optId].Text" value="@opt.Text" class="form-control border-secondary" placeholder="Варіант відповіді" required />
+                                        <button class="btn btn-outline-danger remove-option-btn" type="button">X</button>
+                                    </div>
+                                }
+                            }
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mt-2 add-option-btn" data-question-id="@qId">+ Додати варіант</button>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+
+    <button type="button" id="add-question-btn" class="btn btn-outline-primary mb-4">+ Додати питання</button>
+    <hr />
+    <div class="mb-5 pb-5">
+        <button type="submit" class="btn btn-success btn-lg px-5">Зберегти зміни</button>
+        <a asp-action="Index" class="btn btn-secondary btn-lg ms-2">Скасувати</a>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/test-create.js" asp-append-version="true"></script>
+}

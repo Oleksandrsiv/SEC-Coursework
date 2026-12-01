@@ -19,61 +19,63 @@ namespace KPI_course_work.Tests.Services
             _validator = new TestValidator();
         }
 
-        // P2: Інваріант - Вихідна оцінка завжди має перебувати в межах допустимого математичного діапазону.
-        [Property(Arbitrary = new[] { typeof(TestDataGen) })] // Reverted to classic array syntax for xUnit discovery
+        // P2 (Інваріант): підсумковий бал завжди перебуває в межах [0, MaxScore].
+        [Property(Arbitrary = new[] { typeof(TestDataGen) })]
         public void CalculateScore_ScoreIsAlwaysWithinValidRange(ScoringScenario scenario)
         {
+            // Act
             var result = _sut.CalculateScore(scenario.Test, scenario.UserAnswers);
 
+            // Assert
             result.Score.Should().BeInRange(0, result.MaxScore);
         }
 
-        // P3: Ідемпотентність - Виконання розрахунку двічі дає абсолютно той самий результат.
+        // P3 (Ідемпотентність): повторний розрахунок на тих самих даних повертає ідентичний результат.
         [Property(Arbitrary = new[] { typeof(TestDataGen) })]
         public void CalculateScore_CalledTwice_ReturnsIdenticalResults(ScoringScenario scenario)
         {
+            // Act
             var firstResult = _sut.CalculateScore(scenario.Test, scenario.UserAnswers);
             var secondResult = _sut.CalculateScore(scenario.Test, scenario.UserAnswers);
 
+            // Assert
             firstResult.Should().BeEquivalentTo(secondResult);
         }
 
-        // P8: Без винятків - Коректні об'єкти доменної моделі в жодному разі не повинні призводити до збою в роботі сервісу.
+        // P8 (Без винятків): валідна доменна модель не повинна спричиняти винятків під час обчислення.
         [Property(Arbitrary = new[] { typeof(TestDataGen) })]
         public void CalculateScore_ValidInput_NeverThrowsException(ScoringScenario scenario)
         {
+            // Act
             Action act = () => _sut.CalculateScore(scenario.Test, scenario.UserAnswers);
 
+            // Assert
             act.Should().NotThrow();
         }
 
-        // P6: Метаморфічна - Зміна вхідних даних у відомий спосіб призводить до передбачуваної зміни вихідних даних.
+        // P6 (Метаморфічна властивість): пропуск одного питання зменшує максимальний бал рівно на вагу цього питання.
         [Property(Arbitrary = new[] { typeof(TestDataGen) })]
         public void CalculateScore_SkipOneQuestion_DecreasesScoreByQuestionPoints(Test test)
         {
             // Arrange
-            var perfectAnswers = new Dictionary<int, List<int>>();
-            foreach (var q in test.Questions!)
-            {
-                var correctIds = q.AnswerOptions.Where(a => a.IsCorrect).Select(a => a.Id).ToList();
-                perfectAnswers[q.Id] = correctIds;
-            }
+            var perfectAnswers = test.Questions!.ToDictionary(
+                q => q.Id,
+                q => q.AnswerOptions.Where(a => a.IsCorrect).Select(a => a.Id).ToList());
 
             var perfectResult = _sut.CalculateScore(test, perfectAnswers);
-
             var firstQuestion = test.Questions!.First();
 
-            // Act
             var imperfectAnswers = new Dictionary<int, List<int>>(perfectAnswers);
             imperfectAnswers.Remove(firstQuestion.Id);
 
+            // Act
             var imperfectResult = _sut.CalculateScore(test, imperfectAnswers);
 
             // Assert
             imperfectResult.Score.Should().BeApproximately(perfectResult.Score - firstQuestion.Points, 1e-6);
         }
 
-        // P4: Різні шляхи - Перестановка порядку питань у тесті та порядку обраних варіантів відповіді має приводити до того самого результату.
+        // P4 (Інваріантність порядку): перестановка питань і обраних варіантів не впливає на результат.
         [Property(Arbitrary = new[] { typeof(TestDataGen) })]
         public void CalculateScore_ReversedQuestionsAndOptionsOrder_ReturnsSameScore(ScoringScenario scenario)
         {
@@ -99,11 +101,11 @@ namespace KPI_course_work.Tests.Services
             reversedResult.Score.Should().BeApproximately(originalResult.Score, 1e-9);
         }
 
-        // P6: Метаморфічна (з передумовою When) - Додавання ще однієї неправильної відповіді у MultipleChoice ніколи не повинно збільшувати підсумковий бал.
+        // P6 (Метаморфічна властивість із передумовою): вибір додаткової хибної відповіді у MultipleChoice не збільшує бал.
         [Property(Arbitrary = new[] { typeof(TestDataGen) })]
         public Property CalculateScore_AddingWrongOptionInMultipleChoice_NeverIncreasesScore(ScoringScenario scenario)
         {
-            // Шукаємо MultipleChoice питання, у якому є хоча б один ще не обраний неправильний варіант
+            // Arrange: шукаємо MultipleChoice питання з хоча б одним необраним неправильним варіантом
             Question? targetQuestion = null;
             AnswerOption? unselectedWrongOption = null;
 
@@ -126,34 +128,35 @@ namespace KPI_course_work.Tests.Services
 
             if (hasCandidate)
             {
+                // Act
                 var beforeResult = _sut.CalculateScore(scenario.Test, scenario.UserAnswers);
 
                 var modifiedAnswers = scenario.UserAnswers.ToDictionary(
                     kv => kv.Key,
                     kv => new List<int>(kv.Value));
 
-                if (!modifiedAnswers.ContainsKey(targetQuestion!.Id))
-                {
-                    modifiedAnswers[targetQuestion.Id] = [];
-                }
-
+                modifiedAnswers.TryAdd(targetQuestion!.Id, []);
                 modifiedAnswers[targetQuestion.Id].Add(unselectedWrongOption!.Id);
 
                 var afterResult = _sut.CalculateScore(scenario.Test, modifiedAnswers);
 
+                // Assert
                 ok = afterResult.Score <= beforeResult.Score + 1e-9;
             }
 
             return ok.When(hasCandidate);
         }
 
+        // Перевірка якості генератора: усі згенеровані сценарії валідні й містять коректні ID відповідей.
         [Property(Arbitrary = new[] { typeof(TestDataGen) })]
         public void TestDataGen_AlwaysProducesValidTestsAndMatchingAnswerIds(ScoringScenario scenario)
         {
+            // Act
             bool isValid = _validator.IsTestValidForPublishing(scenario.Test, out string error);
-            isValid.Should().BeTrue(error);
-
             var questionsById = scenario.Test.Questions!.ToDictionary(q => q.Id);
+
+            // Assert
+            isValid.Should().BeTrue(error);
 
             foreach (var (questionId, selectedOptionIds) in scenario.UserAnswers)
             {

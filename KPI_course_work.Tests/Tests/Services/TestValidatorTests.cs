@@ -30,7 +30,7 @@ namespace KPI_course_work.Tests.Services
         [Fact]
         public void IsTestValidForPublishing_SingleChoiceWithMultipleCorrect_ReturnsFalse()
         {
-            // Arrange
+            // Arrange: дві правильні відповіді порушують правило Single Choice
             var test = new Test
             {
                 Questions =
@@ -42,7 +42,7 @@ namespace KPI_course_work.Tests.Services
                         AnswerOptions =
                         [
                             new AnswerOption { Id = 1, IsCorrect = true },
-                            new AnswerOption { Id = 2, IsCorrect = true } // Second correct answer breaks the rule
+                            new AnswerOption { Id = 2, IsCorrect = true }
                         ]
                     }
                 ]

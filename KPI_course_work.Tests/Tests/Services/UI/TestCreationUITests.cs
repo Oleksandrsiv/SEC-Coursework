@@ -1,7 +1,6 @@
+using System.Drawing;
 using FluentAssertions;
 using OpenQA.Selenium;
-using OpenQA.Selenium.Support.UI;
-using System.Drawing;
 
 namespace KPI_course_work.Tests.UI
 {
@@ -29,15 +28,14 @@ namespace KPI_course_work.Tests.UI
             // Act
             ScrollToAndClick(submitBtn);
 
-            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(5));
-            var errorText = wait.Until(d =>
+            var errorText = Wait().Until(d =>
             {
                 var items = d.FindElements(By.CssSelector(".validation-summary-errors li"));
                 var combined = string.Join(" ", items.Select(i => i.Text).Where(t => !string.IsNullOrWhiteSpace(t)));
                 return string.IsNullOrWhiteSpace(combined) ? null : combined;
             });
 
-            // Assert
+            // Assert: залишилися на формі, помилка показана, а введені поля збереглися
             Driver.Url.Should().Contain("/Tests/Create");
             errorText.Should().NotBeNullOrWhiteSpace();
             Driver.FindElement(By.Id("Title")).GetAttribute("value").Should().Be(enteredTitle);
@@ -52,17 +50,14 @@ namespace KPI_course_work.Tests.UI
             Driver.Manage().Window.Maximize();
             Driver.Navigate().GoToUrl(CreateUrl);
 
-            var initialCards = Driver.FindElements(By.XPath("//div[contains(@class, 'question-card')]"));
-            initialCards.Should().HaveCount(1);
-
-            var addQuestionBtn = Driver.FindElement(By.XPath("//button[contains(text(), '+ Додати питання')]"));
+            Driver.FindElements(By.CssSelector(".question-card")).Should().HaveCount(1);
+            var addQuestionBtn = Driver.FindElement(By.Id("add-question-btn"));
 
             // Act
             ScrollToAndClick(addQuestionBtn);
 
             // Assert
-            var updatedCards = Driver.FindElements(By.XPath("//div[contains(@class, 'question-card')]"));
-            updatedCards.Should().HaveCount(2);
+            Driver.FindElements(By.CssSelector(".question-card")).Should().HaveCount(2);
         }
 
         [Fact]
@@ -70,7 +65,7 @@ namespace KPI_course_work.Tests.UI
         {
             // Arrange
             Driver.Manage().Window.Maximize();
-            string expectedTitle = $"Selenium Test {Guid.NewGuid().ToString("N")[..8]}";
+            var expectedTitle = UniqueName("SeleniumTest");
 
             // Act
             CreateTestViaUi(
@@ -92,10 +87,10 @@ namespace KPI_course_work.Tests.UI
             Driver.Manage().Window.Maximize();
             Driver.Navigate().GoToUrl(CreateUrl);
 
-            var checkboxes = Driver.FindElements(By.XPath("//input[contains(@class, 'correct-answer-cb')]"));
+            var checkboxes = Driver.FindElements(By.CssSelector(".correct-answer-cb"));
             checkboxes[0].Click();
 
-            // Act
+            // Act: вибір другого варіанту має автоматично зняти перший у режимі Single Choice
             checkboxes[1].Click();
 
             // Assert

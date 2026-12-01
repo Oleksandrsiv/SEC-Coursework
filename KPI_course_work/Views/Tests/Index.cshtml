@@ -51,6 +51,25 @@
                                 Результати (@(item.Attempts?.Count ?? 0))
                         </a>
 
+                        <a asp-action="Edit"
+                           asp-route-id="@item.Id"
+                           class="btn btn-outline-warning btn-sm edit-test-btn"
+                           data-test-title="@item.Title">
+                            Редагувати
+                        </a>
+
+                        <form asp-action="Delete"
+                              asp-route-id="@item.Id"
+                              method="post"
+                              class="d-inline"
+                              onsubmit="return confirm('Видалити цей тест разом з усіма результатами?');">
+                            <button type="submit"
+                                    class="btn btn-outline-danger btn-sm delete-test-btn"
+                                    data-test-title="@item.Title">
+                                Видалити
+                            </button>
+                        </form>
+
                     </div>
                 </td>
             </tr>

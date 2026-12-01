@@ -1,6 +1,5 @@
 using FluentAssertions;
 using OpenQA.Selenium;
-using OpenQA.Selenium.Support.UI;
 
 namespace KPI_course_work.Tests.UI
 {
@@ -8,26 +7,27 @@ namespace KPI_course_work.Tests.UI
     {
         public AuthAndIsolationUITests() : base(autoLogin: false) { }
 
-        [Fact]
-        public void AnonymousUser_AccessingProtectedRoutes_IsRedirectedToLogin()
+        [Theory]
+        [InlineData(TestsIndexUrl)]
+        [InlineData(CreateUrl)]
+        public void AnonymousUser_AccessingProtectedRoute_IsRedirectedToLogin(string protectedUrl)
         {
-            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(5));
+            // Arrange: анонімний користувач без cookie-авторизації
 
-            Driver.Navigate().GoToUrl(TestsIndexUrl);
-            wait.Until(d => d.Url.Contains("/Account/Login", StringComparison.OrdinalIgnoreCase));
-            Driver.Url.Should().Contain("/Account/Login");
+            // Act
+            Driver.Navigate().GoToUrl(protectedUrl);
+            Wait().Until(d => d.Url.Contains("/Account/Login", StringComparison.OrdinalIgnoreCase));
 
-            Driver.Navigate().GoToUrl(CreateUrl);
-            wait.Until(d => d.Url.Contains("/Account/Login", StringComparison.OrdinalIgnoreCase));
+            // Assert
             Driver.Url.Should().Contain("/Account/Login");
         }
 
         [Fact]
         public void TwoAuthors_CannotSeeEachOthersTests_OrOpenForeignResults()
         {
-            // Arrange: Автор 1 реєструється і створює приватний тест
+            // Arrange: Автор 1 реєструється, створює приватний тест і виходить
             RegisterAndLoginViaUi();
-            var privateTestTitle = $"Private Test {Guid.NewGuid().ToString("N")[..6]}";
+            var privateTestTitle = UniqueName("PrivateTest");
             CreateTestViaUi(privateTestTitle);
 
             var foreignResultsUrl = Driver.FindElement(
@@ -36,14 +36,14 @@ namespace KPI_course_work.Tests.UI
 
             LogoutViaUi();
 
-            // Act: Автор 2 реєструється у своєму кабінеті
+            // Act: Автор 2 реєструється та намагається відкрити чужий журнал за прямим URL
             RegisterAndLoginViaUi();
+            var author2IndexPage = Driver.PageSource;
 
-            // Assert: чужого тесту немає в таблиці Автора 2
-            Driver.PageSource.Should().NotContain(privateTestTitle);
-
-            // Assert: прямий перехід за чужим URL журналу не відкриває результати (404)
             Driver.Navigate().GoToUrl(foreignResultsUrl!);
+
+            // Assert: чужого тесту немає в таблиці, а прямий перехід повертає 404 без таблиці спроб
+            author2IndexPage.Should().NotContain(privateTestTitle);
             Driver.FindElements(By.Id("attempts-table")).Should().BeEmpty();
             Driver.PageSource.Should().NotContain(privateTestTitle);
         }
@@ -51,17 +51,15 @@ namespace KPI_course_work.Tests.UI
         [Fact]
         public void Login_InvalidPassword_ShowsErrorAndStaysOnLoginPage()
         {
+            // Arrange
             var username = RegisterAndLoginViaUi();
             LogoutViaUi();
 
-            Driver.Navigate().GoToUrl(LoginUrl);
-            Driver.FindElement(By.Id("Username")).SendKeys(username);
-            Driver.FindElement(By.Id("Password")).SendKeys("WrongPass999!");
-            ScrollToAndClick(Driver.FindElement(By.Id("login-submit-btn")));
+            // Act
+            SubmitLoginForm(username, "WrongPass999!");
+            Wait().Until(d => d.PageSource.Contains("Невірний логін або пароль."));
 
-            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(5));
-            wait.Until(d => d.PageSource.Contains("Невірний логін або пароль."));
-
+            // Assert
             Driver.Url.Should().Contain("/Account/Login");
             Driver.PageSource.Should().Contain("Невірний логін або пароль.");
         }
@@ -69,18 +67,15 @@ namespace KPI_course_work.Tests.UI
         [Fact]
         public void Register_DuplicateUsername_ShowsErrorAndDoesNotLogin()
         {
+            // Arrange
             var existingUsername = RegisterAndLoginViaUi();
             LogoutViaUi();
 
-            Driver.Navigate().GoToUrl(RegisterUrl);
-            Driver.FindElement(By.Id("Username")).SendKeys(existingUsername);
-            Driver.FindElement(By.Id("Password")).SendKeys(DefaultPassword);
-            Driver.FindElement(By.Id("ConfirmPassword")).SendKeys(DefaultPassword);
-            ScrollToAndClick(Driver.FindElement(By.Id("register-submit-btn")));
+            // Act
+            SubmitRegisterForm(existingUsername, DefaultPassword);
+            Wait().Until(d => d.PageSource.Contains("Такий логін уже зайнятий."));
 
-            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(5));
-            wait.Until(d => d.PageSource.Contains("Такий логін уже зайнятий."));
-
+            // Assert
             Driver.Url.Should().Contain("/Account/Register");
             Driver.PageSource.Should().Contain("Такий логін уже зайнятий.");
         }
@@ -88,16 +83,15 @@ namespace KPI_course_work.Tests.UI
         [Fact]
         public void Register_PasswordMismatch_ShowsValidationError()
         {
-            Driver.Navigate().GoToUrl(RegisterUrl);
-            Driver.FindElement(By.Id("Username")).SendKeys($"mismatch_{Guid.NewGuid().ToString("N")[..6]}");
-            Driver.FindElement(By.Id("Password")).SendKeys("Secret123!");
-            Driver.FindElement(By.Id("ConfirmPassword")).SendKeys("Different456!");
-            ScrollToAndClick(Driver.FindElement(By.Id("register-submit-btn")));
+            // Arrange
+            var username = UniqueName("mismatch");
 
-            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(5));
-            wait.Until(d => d.FindElement(By.CssSelector("span[data-valmsg-for='ConfirmPassword']"))
+            // Act
+            SubmitRegisterForm(username, "Secret123!", "Different456!");
+            Wait().Until(d => d.FindElement(By.CssSelector("span[data-valmsg-for='ConfirmPassword']"))
                 .Text.Contains("Паролі не співпадають"));
 
+            // Assert
             Driver.Url.Should().Contain("/Account/Register");
         }
     }
